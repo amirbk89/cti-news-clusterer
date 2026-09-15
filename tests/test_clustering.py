@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 
 from cti_clusterer.clustering import cluster_articles
@@ -101,3 +102,52 @@ def test_story_properties_and_search():
     assert story.matches("  ")
     assert not story.matches("acmemail")
     assert story.to_dict()["size"] == 2
+
+
+BOTNET = FakeArticle(
+    "Router botnet targets small offices",
+    "A botnet of hijacked routers sprays passwords at small office mail servers.",
+    source="Wire",
+)
+SPRAYING = FakeArticle(
+    "Password spraying hits small office mail servers",
+    "Attackers use hijacked devices to spray passwords.",
+    source="Wire",
+)
+
+
+def test_articles_from_one_source_need_stronger_evidence():
+    background = [OTHER, RANSOM_1]
+    same_source = cluster_articles([BOTNET, SPRAYING, *background])
+    assert all(story.size == 1 for story in same_source)
+
+    other_source = replace(SPRAYING, source="Daily")
+    grouped = cluster_articles([BOTNET, other_source, *background])
+    assert title_groups(grouped) >= {frozenset({BOTNET.title, other_source.title})}
+
+
+def test_shared_links_do_not_make_articles_similar():
+    first = FakeArticle(
+        "Botnet grows", "Details at https://blog.example.com/research/botnet-report"
+    )
+    second = FakeArticle(
+        "Printer driver recall",
+        "Details at https://blog.example.com/research/printer-driver-recall",
+        source="Source B",
+    )
+    assert len(cluster_articles([first, second])) == 2
+
+
+def test_cisa_template_sentences_are_ignored():
+    template = (
+        "The Cybersecurity and Infrastructure Security Agency added {} to its Known Exploited "
+        "Vulnerabilities (KEV) catalog, requiring Federal Civilian Executive Branch (FCEB) "
+        "agencies to apply fixes."
+    )
+    router = FakeArticle(
+        "CISA adds Acme Router flaw to catalog", template.format("a flaw in Acme Router")
+    )
+    vpn = FakeArticle(
+        "Globex VPN bug now exploited", template.format("a Globex VPN bug"), source="Source B"
+    )
+    assert len(cluster_articles([router, vpn])) == 2

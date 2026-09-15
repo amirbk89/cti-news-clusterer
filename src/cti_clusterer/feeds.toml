@@ -1,5 +1,6 @@
 # Feeds the collector reads on every run. Add or remove [[feed]] blocks as you like,
 # or point the FEEDS_FILE environment variable at a file of your own.
+# Optional: exclude = "<regular expression>" skips entries whose title matches it.
 
 [[feed]]
 name = "BleepingComputer"
@@ -20,6 +21,8 @@ url = "https://krebsonsecurity.com/feed/"
 [[feed]]
 name = "SANS Internet Storm Center"
 url = "https://isc.sans.edu/rssfeed_full.xml"
+# The daily podcast episodes only carry a link, not text worth grouping.
+exclude = "^ISC Stormcast"
 
 # Austria's national CERT publishes its warnings in German. The text will not cluster
 # with English articles, but shared CVE IDs still link its warnings to English coverage.

@@ -1,3 +1,4 @@
+import re
 import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -80,6 +81,11 @@ def test_parse_feed_cleans_entries(sample_feed):
     assert undated.title == "Undated & formatted title"
     assert undated.summary == "Text with a script tag"
     assert undated.published is None
+
+
+def test_parse_feed_skips_excluded_titles(sample_feed):
+    entries = parse_feed(sample_feed, "Example Blog", exclude=re.compile("^Undated"))
+    assert [entry.title for entry in entries] == ["ExampleVPN fixes exploited flaw cve-2099-11111"]
 
 
 def test_parse_feed_rejects_content_that_is_not_a_feed():

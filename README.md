@@ -12,7 +12,7 @@ It is a study project on open-source intelligence (OSINT) tooling. The idea come
 
 ## Features
 
-- **Collection:** Reads the RSS and Atom feeds listed in [`feeds.toml`](src/cti_clusterer/feeds.toml) and stores articles it hasn't seen before. The defaults are BleepingComputer, The Hacker News, SecurityWeek, Krebs on Security, the SANS Internet Storm Center and the Austrian national CERT (CERT.at).
+- **Collection:** Reads the RSS and Atom feeds listed in [`feeds.toml`](src/cti_clusterer/feeds.toml) and stores articles it hasn't seen before. The defaults are BleepingComputer, The Hacker News, SecurityWeek, Krebs on Security, the SANS Internet Storm Center and the Austrian national CERT (CERT.at). A feed can skip entries by title, which is how the SANS daily podcast episodes are left out.
 - **Cleaning and extraction:** Removes HTML and the boilerplate that feeds add to every summary, then extracts and normalises CVE IDs.
 - **Clustering:** Groups articles with TF-IDF and agglomerative clustering, then merges stories that mention the same CVE. The CVE merge also connects CERT.at's German warnings to English coverage of the same vulnerability.
 - **Serving:** A Flask web UI with search and a time window, a JSON API and command-line tasks. PostgreSQL or SQLite stores the data.
@@ -28,10 +28,24 @@ flowchart LR
     K --> A[JSON API]
 ```
 
-1. **Vectorise:** Each article is represented by its title, counted twice, and the first 600 characters of its summary. These are turned into a TF-IDF vector. The stop-word list covers normal English words, words that appear in almost all security news (such as *vulnerability*, *exploited* and *patch*), and common German words plus the section headings of CERT.at warnings.
-2. **Cluster:** The app computes cosine distances between all articles and runs agglomerative clustering with average linkage, cut at `CLUSTER_DISTANCE_THRESHOLD` (default `0.8`). You don't have to choose the number of stories in advance.
-3. **Link by CVE:** Stories that mention the same CVE ID are merged with a small union-find. Articles that list more than three CVEs are left out of this step, because monthly patch roundups would otherwise join unrelated stories.
-4. **Describe:** A story's keywords are the highest-weighted terms of its centroid, and its headline is the article closest to that centroid. Stories covered by more sources are listed first, followed by larger and more recent ones.
+1. **Vectorise:** Each article is represented by its title, counted twice, and the first 600 characters of its summary. Links and the template sentences of CISA announcements are removed, and the rest is turned into a TF-IDF vector. The stop-word list covers:
+   - normal English words
+   - words that appear in almost all security news, such as *vulnerability*, *exploited* and *data breach*
+   - month names and short day names
+   - common German words and the section headings of CERT.at warnings
+2. **Compare:** The app computes the cosine similarity between every pair of articles. A site rarely writes two articles about the same event, so the similarity of two articles from the same source is halved (`SAME_SOURCE_FACTOR` in `clustering.py`).
+3. **Cluster:** Agglomerative clustering with average linkage merges articles until the distance (1 − similarity) reaches `CLUSTER_DISTANCE_THRESHOLD` (default `0.8`). You don't have to choose the number of stories in advance.
+4. **Link by CVE:** Stories that mention the same CVE ID are merged with a small union-find. Articles that list more than three CVEs are left out of this step, because monthly patch roundups would otherwise join unrelated stories.
+5. **Describe:** A story's keywords are the highest-weighted terms of its centroid, and its headline is the article closest to that centroid. Stories covered by more sources are listed first, followed by larger and more recent ones.
+
+### Checking the results
+
+The rules above were tuned on 91 real articles from 15 September 2026, against pairs labelled by hand:
+
+- 13 of 15 pairs that report the same event end up in the same story.
+- None of the 9 pairs that report different events are merged.
+
+The two misses both involve Krebs on Security's "Microsoft Plugs Nearly 1,000 Security Holes", which shares almost no words with the other Patch Tuesday coverage. The feed articles themselves are not included in the repository.
 
 ## Quick start
 
@@ -123,7 +137,7 @@ All settings are environment variables.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | SQLite in `instance/cti.db` | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pass@host/db` |
-| `FEEDS_FILE` | bundled `feeds.toml` | TOML file with `[[feed]]` entries (`name`, `url`) |
+| `FEEDS_FILE` | bundled `feeds.toml` | TOML file with `[[feed]]` entries (`name`, `url`, optional `exclude` pattern for titles to skip) |
 | `CLUSTER_DISTANCE_THRESHOLD` | `0.8` | Higher values merge more articles into each story |
 | `DEFAULT_DAYS` | `14` | Time window shown when the request doesn't set `days` |
 | `REQUEST_TIMEOUT` | `15` | Seconds to wait for a feed |
@@ -168,12 +182,12 @@ tests/               pytest suite with a fictional sample feed
 
 ## Limitations and ideas
 
-- TF-IDF compares words, not meaning. Two reports of the same event that use different wording can end up in separate stories. Sentence embeddings would help here.
+- TF-IDF compares words, not meaning. Two reports of the same event that use different wording can end up in separate stories, as the Patch Tuesday example above shows. Sentence embeddings would help here.
 - Named-entity recognition (for example with spaCy) could tag vendors, products and threat actors.
 - A language model could write a short summary for each story.
 - More indicators of compromise could be extracted: file hashes, IP addresses and domains, including defanged ones.
 - A job queue such as RQ could replace the collector loop, and stories could be exported as STIX 2.1 bundles or MISP events.
-- A small labelled set of articles would allow the clustering threshold to be chosen by measurement instead of by eye.
+- The hand-labelled check covers a single day. A larger labelled set, collected over several weeks, would give a more reliable measure and a better threshold.
 
 ## License
 

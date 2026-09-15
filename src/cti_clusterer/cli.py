@@ -58,7 +58,7 @@ def stories_command(days: int | None, threshold: float | None) -> None:
     grouped = [story for story in stories if story.size > 1]
     click.echo(f"{len(articles)} articles -> {len(stories)} stories ({len(grouped)} with 2+)\n")
     for story in grouped:
-        click.secho(f"[{story.size}] {story.headline}", bold=True)
+        click.echo(f"[{story.size}] {story.headline}")
         details = ", ".join(story.keywords)
         if story.cves:
             details += " | " + ", ".join(story.cves)

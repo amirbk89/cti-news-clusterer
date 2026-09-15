@@ -12,6 +12,7 @@ CVE_PATTERN = re.compile(r"\bCVE-(\d{4})-(\d{4,7})\b", re.IGNORECASE)
 # articles from the same site look similar to each other.
 _BOILERPLATE = [
     re.compile(r"The post .{1,300}? appeared first on .{1,120}?\.?\s*$", re.IGNORECASE),
+    re.compile(r"\(c\)\s.{0,120}?Creative Commons.{0,120}?Licen[cs]e\.?\s*$", re.IGNORECASE),
     re.compile(r"\s*(\[(?:\.\.\.|…)\]|Continue reading.*|Read more.*)\s*$", re.IGNORECASE),
 ]
 

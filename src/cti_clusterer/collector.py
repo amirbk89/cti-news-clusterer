@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -74,10 +75,11 @@ def _published(entry: feedparser.FeedParserDict) -> datetime | None:
     return None
 
 
-def parse_feed(content: bytes, source: str) -> list[Entry]:
+def parse_feed(content: bytes, source: str, exclude: re.Pattern[str] | None = None) -> list[Entry]:
     """Turn raw RSS/Atom content into cleaned entries.
 
-    Entries without a title or without an http(s) link are skipped.
+    Entries without a title, without an http(s) link, or with a title matching
+    `exclude` are skipped.
     """
     parsed = feedparser.parse(content)
     if parsed.bozo and not parsed.entries:
@@ -89,7 +91,7 @@ def parse_feed(content: bytes, source: str) -> list[Entry]:
         title = html_to_text(item.get("title"))
         # Only web links are kept: a javascript: or data: URL would end up in an <a href>.
         is_web_link = link.startswith(("http://", "https://")) and len(link) <= MAX_LINK_LENGTH
-        if not title or not is_web_link:
+        if not title or not is_web_link or (exclude and exclude.search(title)):
             continue
         entries.append(
             Entry(
@@ -135,7 +137,7 @@ def collect(feeds: Iterable[Feed], timeout: float = 15) -> list[CollectResult]:
     results = []
     for feed in feeds:
         try:
-            entries = parse_feed(fetch_feed(feed, timeout), feed.name)
+            entries = parse_feed(fetch_feed(feed, timeout), feed.name, feed.exclude)
             added = store_entries(entries)
         # IntegrityError: another collector stored the same link at the same moment.
         except (requests.RequestException, ValueError, IntegrityError) as exc:

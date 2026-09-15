@@ -36,3 +36,14 @@ def test_extract_cves_normalises_deduplicates_and_sorts():
 def test_extract_cves_ignores_malformed_ids():
     assert extract_cves("CVE-99-1234, CVE-2024-123, XCVE-2024-12345, CVE2024-1234") == []
     assert extract_cves("") == []
+
+
+def test_clean_summary_removes_creative_commons_footers():
+    text = (
+        "(c) SANS Internet Storm Center. https://isc.sans.edu Creative Commons "
+        "Attribution-Noncommercial 3.0 United States License."
+    )
+    assert clean_summary(text) == ""
+    assert clean_summary("Scans for Proxmox servers rose. " + text) == (
+        "Scans for Proxmox servers rose."
+    )

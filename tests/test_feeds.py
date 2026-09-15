@@ -24,12 +24,26 @@ def test_load_feeds_reads_entries(tmp_path):
     ]
 
 
+def test_load_feeds_reads_exclude_patterns(tmp_path):
+    path = write(
+        tmp_path,
+        '[[feed]]\nname = "ISC"\nurl = "https://example.com/isc.xml"\nexclude = "^Stormcast"\n',
+    )
+    [feed] = load_feeds(path)
+    assert feed.exclude.search("Stormcast for Monday")
+    assert not feed.exclude.search("Scans for Proxmox servers")
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
         ('[[feed]]\nname = "No URL"\n', "missing"),
         ('[[feed]]\nname = "Bad"\nurl = "file:///etc/passwd"\n', "invalid URL"),
         ("title = 'no feeds here'\n", "no [[feed]] entries"),
+        (
+            '[[feed]]\nname = "Bad"\nurl = "https://example.com/x.xml"\nexclude = "(unclosed"\n',
+            "invalid exclude pattern",
+        ),
     ],
 )
 def test_load_feeds_rejects_invalid_files(tmp_path, text, message):

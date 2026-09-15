@@ -1,14 +1,20 @@
 """Grouping articles that report the same event into stories.
 
-1. Each article becomes a TF-IDF vector built from its title (counted twice) and summary.
-2. Agglomerative clustering with average linkage merges articles whose cosine distance
-   stays below a threshold, so the number of stories does not have to be chosen upfront.
-3. Stories that mention the same CVE ID are merged, which also links articles written
+1. Each article becomes a TF-IDF vector built from its title (counted twice) and summary,
+   after links, template sentences and generic words (dates, "vulnerability",
+   "data breach", ...) are removed.
+2. Articles are compared by cosine similarity. Two articles from the same site need
+   stronger evidence, because a site rarely covers one event twice: their similarity is
+   scaled down by SAME_SOURCE_FACTOR.
+3. Agglomerative clustering with average linkage merges articles whose distance stays
+   below a threshold, so the number of stories does not have to be chosen upfront.
+4. Stories that mention the same CVE ID are merged, which also links articles written
    in different languages. Roundups that list many CVEs are ignored for this step.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,20 +23,34 @@ from typing import Protocol
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_distances
+from sklearn.metrics.pairwise import cosine_similarity
 
 # Articles listing more CVE IDs than this (e.g. monthly patch roundups) do not link stories.
 MAX_CVES_FOR_LINKING = 3
 
+# Similarity multiplier for two articles from the same source (1.0 would disable it).
+SAME_SOURCE_FACTOR = 0.5
+
 # Words common to most security news that say little about the specific event.
 DOMAIN_STOP_WORDS = set(
     """
-    according also attack attacker attackers attacks bug bugs company critical cyber
-    cybersecurity disclosed exploit exploitation exploited exploiting exploits firm fix
-    fixed fixes flaw flaws hackers including issue issues latest new news patch patched
-    patches post published read report reported researchers said says security threat
+    according active actively also attack attacker attackers attacks breach breaches bug
+    bugs code company critical cvss cyber cybersecurity data disclosed execution exploit
+    exploitation exploited exploiting exploits exposed exposes exposing exposure firm fix
+    fixed fixes flaw flaws hackers hit hits including info information issue issues latest
+    max maximum maximum-severity new news patch patched patches personal post published
+    rce read remote report reported researchers said says score security severity threat
     threats today update updated updates use used users using vulnerabilities vulnerability
-    warn warning warns week zero-day
+    warn warning warns week wild
+    """.split()
+)
+
+# Dates are shared by unrelated articles from the same days. Full weekday names are kept
+# on purpose: "Patch Tuesday" is the name of an event.
+DATE_STOP_WORDS = set(
+    """
+    january february march april may june july august september october november december
+    jan feb mar apr jun jul aug sep sept oct nov dec mon tue wed thu fri sat sun
     """.split()
 )
 
@@ -47,10 +67,20 @@ GERMAN_STOP_WORDS = set(
     """.split()
 )
 
-STOP_WORDS = sorted(ENGLISH_STOP_WORDS | DOMAIN_STOP_WORDS | GERMAN_STOP_WORDS)
+STOP_WORDS = sorted(ENGLISH_STOP_WORDS | DOMAIN_STOP_WORDS | DATE_STOP_WORDS | GERMAN_STOP_WORDS)
 
 # Tokens start with a letter and may contain digits and hyphens ("zero-day", "cve-2024-3400").
 TOKEN_PATTERN = r"(?u)\b[^\W\d_][\w-]*\w\b"
+
+_URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+
+# Template sentences that make unrelated CISA announcements look alike.
+_BOILERPLATE = re.compile(
+    r"Cybersecurity and Infrastructure Security Agency"
+    r"|Known Exploited Vulnerabilities(?: \(KEV\))?(?: catalog)?"
+    r"|Federal Civilian Executive Branch(?: \(FCEB\))?(?: agencies)?",
+    re.IGNORECASE,
+)
 
 
 class ArticleLike(Protocol):
@@ -128,7 +158,17 @@ class _UnionFind:
 
 
 def _document(article: ArticleLike) -> str:
-    return f"{article.title}. {article.title}. {article.summary[:600]}"
+    text = f"{article.title}. {article.title}. {article.summary[:600]}"
+    return _BOILERPLATE.sub(" ", _URL.sub(" ", text))
+
+
+def _distances(matrix, sources: Sequence[str]) -> np.ndarray:
+    similarity = cosine_similarity(matrix)
+    labels = np.asarray(sources)
+    similarity[labels[:, None] == labels[None, :]] *= SAME_SOURCE_FACTOR
+    distances = np.clip(1.0 - similarity, 0.0, 1.0)
+    np.fill_diagonal(distances, 0.0)
+    return distances
 
 
 def _link_by_cves(labels: np.ndarray, articles: Sequence[ArticleLike]) -> np.ndarray:
@@ -180,13 +220,12 @@ def cluster_articles(
     if matrix is None or len(articles) == 1:
         labels = np.arange(len(articles))
     else:
-        distances = np.clip(cosine_distances(matrix), 0.0, 1.0)
         labels = AgglomerativeClustering(
             n_clusters=None,
             metric="precomputed",
             linkage="average",
             distance_threshold=distance_threshold,
-        ).fit_predict(distances)
+        ).fit_predict(_distances(matrix, [article.source for article in articles]))
 
     labels = _link_by_cves(labels, articles)
     vocabulary = vectorizer.get_feature_names_out() if matrix is not None else None
