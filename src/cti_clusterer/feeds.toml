@@ -1,0 +1,28 @@
+# Feeds the collector reads on every run. Add or remove [[feed]] blocks as you like,
+# or point the FEEDS_FILE environment variable at a file of your own.
+
+[[feed]]
+name = "BleepingComputer"
+url = "https://www.bleepingcomputer.com/feed/"
+
+[[feed]]
+name = "The Hacker News"
+url = "https://feeds.feedburner.com/TheHackersNews"
+
+[[feed]]
+name = "SecurityWeek"
+url = "https://www.securityweek.com/feed/"
+
+[[feed]]
+name = "Krebs on Security"
+url = "https://krebsonsecurity.com/feed/"
+
+[[feed]]
+name = "SANS Internet Storm Center"
+url = "https://isc.sans.edu/rssfeed_full.xml"
+
+# Austria's national CERT publishes its warnings in German. The text will not cluster
+# with English articles, but shared CVE IDs still link its warnings to English coverage.
+[[feed]]
+name = "CERT.at Warnungen"
+url = "https://www.cert.at/cert-at.de.warnings.rss_2.0.xml"

@@ -1,0 +1,59 @@
+# docker compose up --build
+# Web UI on http://localhost:8000, feeds collected every 30 minutes, data kept in PostgreSQL.
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql+psycopg://cti:cti@db:5432/cti
+  SECRET_KEY: ${SECRET_KEY:-change-me}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cti
+      POSTGRES_PASSWORD: cti
+      POSTGRES_DB: cti
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cti -d cti"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: .
+    image: cti-news-clusterer:local
+    environment: *app-environment
+    # Bound to localhost only: the app has no login.
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  collector:
+    build: .
+    image: cti-news-clusterer:local
+    environment:
+      <<: *app-environment
+      COLLECT_INTERVAL_SECONDS: "1800"
+    command: ["flask", "collect", "--loop"]
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

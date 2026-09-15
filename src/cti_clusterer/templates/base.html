@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CTI News Clusterer{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="{{ url_for('main.index') }}">CTI News Clusterer</a>
+      <form class="search" method="get" action="{{ url_for('main.index') }}" role="search">
+        <input type="search" name="q" value="{{ query }}"
+               placeholder="Keyword or CVE ID" aria-label="Search stories">
+        {% set windows = [1, 3, 7, 14, 30] %}
+        {% if days not in windows %}{% set windows = (windows + [days]) | sort %}{% endif %}
+        <select name="days" aria-label="Time window">
+          {% for window in windows %}
+          <option value="{{ window }}" {{ "selected" if window == days }}>
+            Last {{ window | plural("day") }}
+          </option>
+          {% endfor %}
+        </select>
+        <button type="submit">Search</button>
+      </form>
+      <form method="post" action="{{ url_for('main.collect_now') }}">
+        <button type="submit" class="secondary">Collect now</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap">
+    {% for message in get_flashed_messages() %}
+    <p class="flash" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="wrap footer">
+    <a href="{{ url_for('main.api_stories', days=days) }}">JSON API</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://github.com/amirbk89/cti-news-clusterer">Source on GitHub</a>
+  </footer>
+</body>
+</html>

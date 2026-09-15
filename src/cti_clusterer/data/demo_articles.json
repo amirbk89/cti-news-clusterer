@@ -1,0 +1,100 @@
+[
+  {
+    "source": "Demo Security Wire",
+    "title": "Attackers exploit critical ExampleVPN gateway flaw CVE-2099-10421",
+    "link": "https://example.com/demo/examplevpn-gateway-exploited",
+    "summary": "A critical authentication bypass in ExampleVPN Gateway 9.x is being exploited to gain administrative access to exposed appliances. The vendor has released fixed versions and urges customers to upgrade immediately.",
+    "hours_ago": 5
+  },
+  {
+    "source": "Sample Threat Journal",
+    "title": "ExampleVPN urges customers to patch gateway authentication bypass",
+    "link": "https://example.com/demo/examplevpn-urges-patch",
+    "summary": "ExampleVPN has released gateway version 9.4.2 to fix CVE-2099-10421, an authentication bypass that is under active exploitation against internet-facing gateways.",
+    "hours_ago": 9
+  },
+  {
+    "source": "Demo-CERT (DE)",
+    "title": "Kritische Sicherheitslücke in ExampleVPN Gateway - aktiv ausgenutzt - Updates verfügbar",
+    "link": "https://example.com/demo/de/examplevpn-warnung",
+    "summary": "Beschreibung: Eine kritische Sicherheitslücke (CVE-2099-10421) in ExampleVPN Gateway erlaubt es Angreifern, die Authentifizierung zu umgehen. Abhilfe: Einspielen der verfügbaren Updates.",
+    "hours_ago": 7
+  },
+  {
+    "source": "Demo Security Wire",
+    "title": "Otter42 ransomware gang claims attack on regional hospital network",
+    "link": "https://example.com/demo/otter42-hospital-claim",
+    "summary": "The Otter42 ransomware operation has listed a regional hospital network on its leak site, claiming to have stolen patient records before encrypting servers.",
+    "hours_ago": 20
+  },
+  {
+    "source": "Sample Threat Journal",
+    "title": "Hospital network confirms ransomware incident after Otter42 leak claims",
+    "link": "https://example.com/demo/hospital-confirms-ransomware",
+    "summary": "A regional hospital network confirmed a ransomware incident that disrupted appointments, days after the Otter42 gang claimed the attack and threatened to leak patient data.",
+    "hours_ago": 14
+  },
+  {
+    "source": "Example Infosec Daily",
+    "title": "Otter42 ransomware hits healthcare providers with new data theft tool",
+    "link": "https://example.com/demo/otter42-healthcare-tool",
+    "summary": "Analysts describe a custom exfiltration tool the Otter42 ransomware group used in recent intrusions at hospitals and other healthcare providers.",
+    "hours_ago": 30
+  },
+  {
+    "source": "Example Infosec Daily",
+    "title": "Phishing campaign impersonates AcmeMail login pages to steal passwords",
+    "link": "https://example.com/demo/acmemail-phishing-campaign",
+    "summary": "A large phishing campaign uses lookalike AcmeMail login pages and QR codes to harvest passwords and one-time codes from employees.",
+    "hours_ago": 26
+  },
+  {
+    "source": "Demo Security Wire",
+    "title": "AcmeMail users hit by QR code phishing wave",
+    "link": "https://example.com/demo/acmemail-qr-phishing",
+    "summary": "Email security teams report a wave of QR code phishing messages that send AcmeMail users to fake login pages built to capture passwords and one-time codes.",
+    "hours_ago": 31
+  },
+  {
+    "source": "Example Infosec Daily",
+    "title": "Malicious DemoRegistry packages steal developer cloud keys",
+    "link": "https://example.com/demo/demoregistry-malicious-packages",
+    "summary": "Typosquatted packages on the DemoRegistry package index steal cloud credentials and SSH keys from developer machines.",
+    "hours_ago": 40
+  },
+  {
+    "source": "Sample Threat Journal",
+    "title": "Typosquatted DemoRegistry packages target developers' cloud credentials",
+    "link": "https://example.com/demo/demoregistry-typosquatting",
+    "summary": "Several typosquatted packages uploaded to DemoRegistry were removed after they were caught sending cloud access keys from developer workstations to a remote server.",
+    "hours_ago": 44
+  },
+  {
+    "source": "Sample Threat Journal",
+    "title": "Monthly roundup: fixes for 60 bugs across operating systems and browsers",
+    "link": "https://example.com/demo/monthly-roundup",
+    "summary": "This month's releases address 60 bugs, among them CVE-2099-10421, CVE-2099-20001, CVE-2099-20002, CVE-2099-20003, CVE-2099-20004 and CVE-2099-20005.",
+    "hours_ago": 50
+  },
+  {
+    "source": "Demo-CERT (DE)",
+    "title": "Kritische Sicherheitslücken in ExampleCMS - Updates verfügbar",
+    "link": "https://example.com/demo/de/examplecms-warnung",
+    "summary": "Beschreibung: Mehrere Sicherheitslücken (CVE-2099-30011, CVE-2099-30012) in ExampleCMS ermöglichen das Ausführen von Schadcode. Abhilfe: Updates einspielen.",
+    "hours_ago": 60
+  },
+  {
+    "source": "Example Infosec Daily",
+    "title": "Botnet of compromised home routers sprays passwords at cloud email accounts",
+    "link": "https://example.com/demo/router-botnet-password-spraying",
+    "summary": "A botnet made up of compromised home routers tries common passwords against cloud email accounts at a low rate to avoid lockouts and detection.",
+    "hours_ago": 70
+  },
+  {
+    "source": "Demo Security Wire",
+    "title": "Researchers detail timing side channel in DemoChip processors",
+    "link": "https://example.com/demo/demochip-side-channel",
+    "summary": "Academic researchers describe a timing side channel in DemoChip processors that can leak encryption keys between virtual machines. Microcode fixes are in preparation.",
+    "hours_ago": 80
+  }
+]

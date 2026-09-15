@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional feed for tests. It mimics the structure of typical WordPress feeds. -->
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Example Security Blog</title>
+    <link>https://example.com/</link>
+    <description>Fictional security news for tests</description>
+
+    <item>
+      <title>ExampleVPN fixes exploited flaw cve-2099-11111</title>
+      <link>https://example.com/news/examplevpn-fix</link>
+      <pubDate>Mon, 14 Sep 2099 08:30:00 +0200</pubDate>
+      <description><![CDATA[<p>ExampleVPN patched <strong>CVE-2099-11111</strong> &amp; CVE-2099-11112 in its gateway.</p>
+<p>The post <a href="https://example.com/news/examplevpn-fix">ExampleVPN fixes exploited flaw</a> appeared first on Example Security Blog.</p>]]></description>
+    </item>
+
+    <item>
+      <title>Link with a script scheme</title>
+      <link>javascript:alert(1)</link>
+      <description>Must be skipped.</description>
+    </item>
+
+    <item>
+      <link>https://example.com/news/no-title</link>
+      <description>An entry without a title must be skipped.</description>
+    </item>
+
+    <item>
+      <title>Undated &amp; formatted   title</title>
+      <link>https://example.com/news/undated</link>
+      <description><![CDATA[Text<script>alert("x")</script> with a script tag [&#8230;]]]></description>
+    </item>
+  </channel>
+</rss>

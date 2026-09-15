@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% macro article_item(article, show_cves=True) %}
+<li>
+  <a href="{{ article.link }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+  <span class="source">{{ article.source }} · {{ article.timestamp | datetime }}</span>
+  {% if show_cves %}
+  {% for cve in article.cve_list %}
+  <a class="tag cve" href="https://nvd.nist.gov/vuln/detail/{{ cve }}"
+     target="_blank" rel="noopener noreferrer">{{ cve }}</a>
+  {% endfor %}
+  {% endif %}
+</li>
+{% endmacro %}
+
+{% block content %}
+<p class="stats">
+  {{ article_count | plural("article") }} from {{ source_count | plural("source") }} in the last
+  {{ days | plural("day") }} · last collected {{ last_fetch | datetime }}
+  {% if query %}
+  <br>{{ stories | length | plural("story", "stories") }} and
+  {{ singles | length | plural("single article") }} match <strong>{{ query }}</strong>
+  · <a href="{{ url_for('main.index', days=days) }}">clear search</a>
+  {% endif %}
+</p>
+
+{% if not article_count %}
+<section class="empty">
+  <h2>No articles yet</h2>
+  <p>Press <strong>Collect now</strong> to fetch the configured feeds, or run
+    <code>flask --app cti_clusterer collect</code>.</p>
+  <p>To try the app without network access, load the fictional demo articles with
+    <code>flask --app cti_clusterer demo</code>.</p>
+</section>
+{% endif %}
+
+{% for story in stories %}
+<article class="story">
+  <h2>
+    <a href="{{ story.articles[0].link }}" target="_blank" rel="noopener noreferrer">
+      {{ story.headline }}</a>
+  </h2>
+  <p class="meta">
+    <span class="count">{{ story.size }} articles</span>
+    {{ story.sources | join(", ") }} · latest {{ story.latest | datetime }}
+  </p>
+  <p class="tags">
+    {% for cve in story.cves %}
+    <a class="tag cve" href="https://nvd.nist.gov/vuln/detail/{{ cve }}"
+       target="_blank" rel="noopener noreferrer">{{ cve }}</a>
+    {% endfor %}
+    {% for keyword in story.keywords %}<span class="tag">{{ keyword }}</span>{% endfor %}
+  </p>
+  <details>
+    <summary>All {{ story.size }} articles</summary>
+    <ul class="articles">
+      {# The story already lists its CVE IDs above. #}
+      {% for article in story.articles %}{{ article_item(article, show_cves=False) }}{% endfor %}
+    </ul>
+  </details>
+</article>
+{% endfor %}
+
+{% if singles %}
+<section class="singles">
+  <h2>Single articles <span class="count">{{ singles | length }}</span></h2>
+  <ul class="articles">
+    {% for article in singles %}{{ article_item(article) }}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
