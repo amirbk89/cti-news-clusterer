@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import time
-from datetime import timedelta
-from importlib import resources
 
 import click
 from flask import Flask, current_app
 from flask.cli import with_appcontext
 
 from .clustering import cluster_articles
-from .collector import Entry, collect, store_entries
+from .collector import collect, store_entries
+from .demo import demo_entries
 from .feeds import load_feeds
-from .models import db, recent_articles, utcnow
+from .models import db, recent_articles
 
 
 @click.command("collect")
@@ -72,19 +70,7 @@ def stories_command(days: int | None, threshold: float | None) -> None:
 @with_appcontext
 def demo_command() -> None:
     """Load a few fictional articles so the app can be tried without network access."""
-    raw = resources.files("cti_clusterer").joinpath("data/demo_articles.json").read_text("utf-8")
-    now = utcnow()
-    entries = [
-        Entry(
-            source=item["source"],
-            title=item["title"],
-            link=item["link"],
-            summary=item["summary"],
-            published=now - timedelta(hours=item["hours_ago"]),
-        )
-        for item in json.loads(raw)
-    ]
-    click.echo(f"Loaded {store_entries(entries)} demo article(s).")
+    click.echo(f"Loaded {store_entries(demo_entries())} demo article(s).")
 
 
 def register(app: Flask) -> None:
