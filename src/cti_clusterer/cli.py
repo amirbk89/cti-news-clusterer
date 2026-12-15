@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Coroutine
 from importlib import import_module
@@ -124,6 +125,21 @@ def ask_command(question: str) -> None:
     click.echo(f"  {tokens}, {answer.seconds:.1f} s", err=True)
 
 
+@click.command("evaluate")
+@click.option("--runs", type=click.IntRange(1, 20), default=3, show_default=True)
+@click.option("--output", type=click.Path(dir_okay=False), help="Save every answer as JSON.")
+def evaluate_command(runs: int, output: str | None) -> None:
+    """Test the agent with questions about the demo articles, each asked several times."""
+    evaluation = _agent_module("evaluation")
+    llm, model = _agent_module("agent").connect_model()
+    results = _run_agent(evaluation.run_evaluation(llm, model, runs, progress=click.echo))
+    click.echo("\n" + evaluation.format_report(results, model))
+    if output:
+        with open(output, "w", encoding="utf-8") as fh:
+            json.dump(evaluation.to_json(results, model), fh, ensure_ascii=False, indent=2)
+        click.echo(f"\nSaved every answer to {output}.")
+
+
 def register(app: Flask) -> None:
     commands = (
         collect_command,
@@ -131,6 +147,7 @@ def register(app: Flask) -> None:
         demo_command,
         mcp_command,
         ask_command,
+        evaluate_command,
     )
     for command in commands:
         app.cli.add_command(command)
