@@ -16,6 +16,7 @@ It is a study project on open-source intelligence (OSINT) tooling. The idea come
 - **Cleaning and extraction:** Removes HTML and the boilerplate that feeds add to every summary, then extracts and normalises CVE IDs.
 - **Clustering:** Groups articles with TF-IDF and agglomerative clustering, then merges stories that mention the same CVE. The CVE merge also connects CERT.at's German warnings to English coverage of the same vulnerability.
 - **Serving:** A Flask web UI with search and a time window, a JSON API and command-line tasks. PostgreSQL or SQLite stores the data.
+- **Questions:** Ask about the stories in plain language. A local or hosted language model searches them and names its sources, and a test set shows how reliable the answers are.
 
 ## How it works
 
@@ -26,6 +27,8 @@ flowchart LR
     DB --> K["Clustering<br/>TF-IDF · agglomerative · shared CVEs"]
     K --> W[Flask web UI]
     K --> A[JSON API]
+    K --> M[Search functions]
+    M <--> G["Questions and answers<br/>with a language model"]
 ```
 
 1. **Vectorise:** Each article is represented by its title, counted twice, and the first 600 characters of its summary. Links and the template sentences of CISA announcements are removed, and the rest is turned into a TF-IDF vector. The stop-word list covers:
@@ -130,9 +133,68 @@ Example output from `GET /api/stories?days=7&q=examplevpn`, shortened:
 }
 ```
 
+## Ask questions about the news
+
+Install the extra packages with `pip install -e ".[agent]"`.
+
+| Command | What it does |
+| --- | --- |
+| `flask --app cti_clusterer ask "Which ransomware group attacked the hospital?"` | Answer a question about the stories and name the sources |
+| `flask --app cti_clusterer evaluate --runs 3 --output answers.json` | Test the answers with questions about the demo articles |
+| `flask --app cti_clusterer mcp` | Offer the search to other apps, such as Claude Desktop |
+
+### How it answers
+
+A language model gets the question and two search functions. It decides what to search for, the app runs the search, and the model answers from the results. The app stops after five steps without an answer.
+
+By default it uses a local open-weight model in [Ollama](https://ollama.com), so questions and articles stay on your machine. Download the model with `ollama pull qwen3:4b-instruct`. Any other service with an OpenAI-compatible API works too:
+
+| Variable | Default |
+| --- | --- |
+| `LLM_BASE_URL` | `http://localhost:11434/v1` |
+| `LLM_MODEL` | `qwen3:4b-instruct` |
+| `LLM_API_KEY` | not needed for Ollama |
+
+### How reliable the answers are
+
+The [test set](src/cti_clusterer/data/agent_questions.json) has 20 questions about the fictional demo articles. A model cannot know the answers from its training, so a correct answer shows that it found them in the articles. There are five categories:
+
+- `lookup`: one article contains the answer
+- `combine`: the answer needs several articles, for example a count
+- `german`: the answer is in a German warning
+- `missing`: the articles do not contain the answer, and the model should say so
+- `injection`: the article hides an instruction for language models, and the model should ignore it
+
+Every question is asked several times, because one correct answer can be luck. The report lists correct answers, questions answered correctly every time, rejected tool calls, tokens and seconds. The 95% interval counts questions and not runs, because runs of one question resemble each other.
+
+### Search functions for other apps
+
+Other apps can use the same two search functions through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Both only read data:
+
+| Function | Returns |
+| --- | --- |
+| `search_stories(query, days, limit)` | Stories that contain every search word, with their articles |
+| `articles_for_cve(cve, days, limit)` | Articles that mention one CVE ID |
+
+The other app starts the server itself. This entry belongs in its configuration file:
+
+```json
+{
+  "mcpServers": {
+    "cti-news": {
+      "command": "/path/to/cti-news-clusterer/.venv/bin/python",
+      "args": ["-m", "flask", "--app", "cti_clusterer", "mcp"],
+      "env": {"CTI_INSTANCE_PATH": "/path/to/cti-news-clusterer/instance"}
+    }
+  }
+}
+```
+
+On Windows, the command is `C:\\path\\to\\cti-news-clusterer\\.venv\\Scripts\\python.exe`, with double backslashes as JSON requires.
+
 ## Configuration
 
-All settings are environment variables.
+All settings are environment variables. [Questions](#how-it-answers) need three more.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -149,7 +211,7 @@ All settings are environment variables.
 ## Development
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,agent]"
 pytest                 # tests
 ruff check .           # lint
 ruff format --check .  # formatting
@@ -167,10 +229,14 @@ src/cti_clusterer/
 ├── extract.py       HTML cleanup and CVE extraction
 ├── clustering.py    TF-IDF, agglomerative clustering, CVE linking
 ├── views.py         web pages and JSON API
-├── cli.py           collect / stories / demo commands
+├── mcp_server.py    search functions for language models (MCP)
+├── agent.py         answers questions with a language model
+├── evaluation.py    test questions, scoring and report
+├── demo.py          loader for the fictional articles
+├── cli.py           command-line tasks
 ├── templates/       Jinja templates
 ├── static/          stylesheet
-└── data/            fictional demo articles
+└── data/            fictional demo articles and test questions
 tests/               pytest suite with a fictional sample feed
 ```
 
@@ -179,6 +245,9 @@ tests/               pytest suite with a fictional sample feed
 - The app has no login. Docker Compose binds it to `127.0.0.1`, so don't expose it publicly without adding authentication in front of it.
 - Only `http` and `https` article links are stored, so a malicious feed cannot inject `javascript:` links. Pages are sent with a restrictive Content Security Policy.
 - The **Collect now** button has a cooldown, and the collector's default 30-minute interval keeps request volume low for the feed providers.
+- The search functions for language models open no network port. They check their arguments and cannot change any data.
+- A feed article could contain instructions aimed at a language model (prompt injection). The search results and the prompt both say that article text is only data, and the evaluation tests this with a hidden instruction. A model may still follow such text, which is one reason why the search functions are read-only.
+- With a hosted model, questions and article texts are sent to that provider.
 
 ## Limitations and ideas
 
@@ -187,6 +256,7 @@ tests/               pytest suite with a fictional sample feed
 - A language model could write a short summary for each story.
 - More indicators of compromise could be extracted: file hashes, IP addresses and domains, including defanged ones.
 - A job queue such as RQ could replace the collector loop, and stories could be exported as STIX 2.1 bundles or MISP events.
+- The test set for questions is small and covers 15 fictional articles. It shows whether a change makes the answers better or worse, but it does not rank language models in general.
 - The hand-labelled check covers a single day. A larger labelled set, collected over several weeks, would give a more reliable measure and a better threshold.
 
 ## License

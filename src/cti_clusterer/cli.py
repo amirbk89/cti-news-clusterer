@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from datetime import timedelta
-from importlib import resources
+from collections.abc import Coroutine
+from importlib import import_module
+from types import ModuleType
+from typing import Any
 
 import click
 from flask import Flask, current_app
 from flask.cli import with_appcontext
 
 from .clustering import cluster_articles
-from .collector import Entry, collect, store_entries
+from .collector import collect, store_entries
+from .demo import demo_entries
 from .feeds import load_feeds
-from .models import db, recent_articles, utcnow
+from .models import db, recent_articles
 
 
 @click.command("collect")
@@ -72,21 +76,78 @@ def stories_command(days: int | None, threshold: float | None) -> None:
 @with_appcontext
 def demo_command() -> None:
     """Load a few fictional articles so the app can be tried without network access."""
-    raw = resources.files("cti_clusterer").joinpath("data/demo_articles.json").read_text("utf-8")
-    now = utcnow()
-    entries = [
-        Entry(
-            source=item["source"],
-            title=item["title"],
-            link=item["link"],
-            summary=item["summary"],
-            published=now - timedelta(hours=item["hours_ago"]),
-        )
-        for item in json.loads(raw)
-    ]
-    click.echo(f"Loaded {store_entries(entries)} demo article(s).")
+    click.echo(f"Loaded {store_entries(demo_entries())} demo article(s).")
+
+
+def _agent_module(name: str) -> ModuleType:
+    """Import a module that needs the optional `agent` packages."""
+    try:
+        return import_module(f"{__package__}.{name}")
+    except ImportError as exc:
+        hint = 'Install the agent packages first: pip install -e ".[agent]"'
+        raise click.ClickException(hint) from exc
+
+
+def _run_agent(coroutine: Coroutine) -> Any:
+    """Run the agent and explain a failed connection to the language model in one line."""
+    from openai import OpenAIError
+
+    reason = None
+    try:
+        return asyncio.run(coroutine)
+    except* OpenAIError as group:  # the MCP client wraps errors in exception groups
+        error = group
+        while isinstance(error, BaseExceptionGroup):
+            error = error.exceptions[0]
+        reason = f"The language model did not answer: {error}"
+    raise click.ClickException(f"{reason} Check LLM_BASE_URL, LLM_MODEL and LLM_API_KEY.")
+
+
+@click.command("mcp")
+@with_appcontext
+def mcp_command() -> None:
+    """Offer the stories to AI agents over the Model Context Protocol (stdin/stdout)."""
+    app = current_app._get_current_object()
+    _agent_module("mcp_server").create_server(app).run("stdio")
+
+
+@click.command("ask")
+@click.argument("question")
+@with_appcontext
+def ask_command(question: str) -> None:
+    """Let a language model answer a QUESTION about the collected news."""
+    agent = _agent_module("agent")
+    answer = _run_agent(agent.ask_about(current_app._get_current_object(), question))
+    click.echo(answer.text or f"No answer after {agent.MAX_STEPS} steps.")
+    for call in answer.tool_calls:
+        click.echo(f"  tool: {call}", err=True)
+    tokens = f"{answer.input_tokens} tokens in, {answer.output_tokens} out"
+    click.echo(f"  {tokens}, {answer.seconds:.1f} s", err=True)
+
+
+@click.command("evaluate")
+@click.option("--runs", type=click.IntRange(1, 20), default=3, show_default=True)
+@click.option("--output", type=click.Path(dir_okay=False), help="Save every answer as JSON.")
+def evaluate_command(runs: int, output: str | None) -> None:
+    """Test the agent with questions about the demo articles, each asked several times."""
+    evaluation = _agent_module("evaluation")
+    llm, model = _agent_module("agent").connect_model()
+    results = _run_agent(evaluation.run_evaluation(llm, model, runs, progress=click.echo))
+    click.echo("\n" + evaluation.format_report(results, model))
+    if output:
+        with open(output, "w", encoding="utf-8") as fh:
+            json.dump(evaluation.to_json(results, model), fh, ensure_ascii=False, indent=2)
+        click.echo(f"\nSaved every answer to {output}.")
 
 
 def register(app: Flask) -> None:
-    for command in (collect_command, stories_command, demo_command):
+    commands = (
+        collect_command,
+        stories_command,
+        demo_command,
+        mcp_command,
+        ask_command,
+        evaluate_command,
+    )
+    for command in commands:
         app.cli.add_command(command)
