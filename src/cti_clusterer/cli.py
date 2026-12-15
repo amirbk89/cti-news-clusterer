@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+from importlib import import_module
+from types import ModuleType
 
 import click
 from flask import Flask, current_app
@@ -73,6 +75,23 @@ def demo_command() -> None:
     click.echo(f"Loaded {store_entries(demo_entries())} demo article(s).")
 
 
+def _agent_module(name: str) -> ModuleType:
+    """Import a module that needs the optional `agent` packages."""
+    try:
+        return import_module(f"{__package__}.{name}")
+    except ImportError as exc:
+        hint = 'Install the agent packages first: pip install -e ".[agent]"'
+        raise click.ClickException(hint) from exc
+
+
+@click.command("mcp")
+@with_appcontext
+def mcp_command() -> None:
+    """Offer the stories to AI agents over the Model Context Protocol (stdin/stdout)."""
+    app = current_app._get_current_object()
+    _agent_module("mcp_server").create_server(app).run("stdio")
+
+
 def register(app: Flask) -> None:
-    for command in (collect_command, stories_command, demo_command):
+    for command in (collect_command, stories_command, demo_command, mcp_command):
         app.cli.add_command(command)
