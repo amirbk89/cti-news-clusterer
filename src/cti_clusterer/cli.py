@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
+from collections.abc import Coroutine
 from importlib import import_module
 from types import ModuleType
+from typing import Any
 
 import click
 from flask import Flask, current_app
@@ -84,6 +87,21 @@ def _agent_module(name: str) -> ModuleType:
         raise click.ClickException(hint) from exc
 
 
+def _run_agent(coroutine: Coroutine) -> Any:
+    """Run the agent and explain a failed connection to the language model in one line."""
+    from openai import OpenAIError
+
+    reason = None
+    try:
+        return asyncio.run(coroutine)
+    except* OpenAIError as group:  # the MCP client wraps errors in exception groups
+        error = group
+        while isinstance(error, BaseExceptionGroup):
+            error = error.exceptions[0]
+        reason = f"The language model did not answer: {error}"
+    raise click.ClickException(f"{reason} Check LLM_BASE_URL, LLM_MODEL and LLM_API_KEY.")
+
+
 @click.command("mcp")
 @with_appcontext
 def mcp_command() -> None:
@@ -92,6 +110,27 @@ def mcp_command() -> None:
     _agent_module("mcp_server").create_server(app).run("stdio")
 
 
+@click.command("ask")
+@click.argument("question")
+@with_appcontext
+def ask_command(question: str) -> None:
+    """Let a language model answer a QUESTION about the collected news."""
+    agent = _agent_module("agent")
+    answer = _run_agent(agent.ask_about(current_app._get_current_object(), question))
+    click.echo(answer.text or f"No answer after {agent.MAX_STEPS} steps.")
+    for call in answer.tool_calls:
+        click.echo(f"  tool: {call}", err=True)
+    tokens = f"{answer.input_tokens} tokens in, {answer.output_tokens} out"
+    click.echo(f"  {tokens}, {answer.seconds:.1f} s", err=True)
+
+
 def register(app: Flask) -> None:
-    for command in (collect_command, stories_command, demo_command, mcp_command):
+    commands = (
+        collect_command,
+        stories_command,
+        demo_command,
+        mcp_command,
+        ask_command,
+    )
+    for command in commands:
         app.cli.add_command(command)
